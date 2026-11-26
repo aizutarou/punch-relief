@@ -1,0 +1,15 @@
+{
+  "name": "ボコスカ！ストレス解消パンチ",
+  "short_name": "ボコスカ",
+  "description": "タップで殴るストレス解消パンチゲーム",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1b1233",
+  "theme_color": "#2b1b4a",
+  "lang": "ja",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

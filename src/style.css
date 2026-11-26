@@ -1,0 +1,382 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #1b1233;
+  /* 連打でのダブルタップズーム・スクロール・プルリフレッシュを抑止 */
+  touch-action: none;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  color: #fff;
+}
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+}
+#stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+#hud {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 64px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  text-shadow: 0 3px 0 #000a;
+}
+#combo {
+  font-size: 54px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffe14d;
+  -webkit-text-stroke: 3px #3b1d00;
+  paint-order: stroke fill;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#combo.show {
+  opacity: 1;
+}
+#combo small {
+  font-size: 16px;
+  margin-left: 6px;
+  color: #fff;
+  -webkit-text-stroke: 0;
+}
+#combo.bump span {
+  animation: bump 0.12s ease-out;
+  display: inline-block;
+}
+@keyframes bump {
+  0% { transform: scale(1.6) rotate(-6deg); }
+  100% { transform: scale(1); }
+}
+#totalHits {
+  margin: 12px 0 0;
+  font-size: 14px;
+  opacity: 0.9;
+}
+#totalHits b {
+  color: #ffe14d;
+  font-size: 18px;
+}
+
+#bar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#bar button,
+.btn,
+.chip,
+#btnClose {
+  font: inherit;
+  font-weight: 800;
+  color: #fff;
+  background: #ffffff22;
+  border: 2px solid #ffffff55;
+  border-radius: 999px;
+  padding: 10px 16px;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#bar button:active,
+.btn:active,
+.chip:active {
+  transform: scale(0.96);
+}
+#hint {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  width: 100%;
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.7;
+  pointer-events: none;
+  transition: opacity 0.6s;
+}
+#hint.hide {
+  opacity: 0;
+}
+
+#panel {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(560px, 100%);
+  max-height: 82dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 20px);
+  background: #22164aee;
+  border: 2px solid #ffffff33;
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  backdrop-filter: blur(10px);
+  z-index: 10;
+}
+#panel[hidden] {
+  display: none;
+}
+/* スクロールしても閉じるボタンが常に見えるよう固定 */
+#panel header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 -16px;
+  padding: 14px 16px 10px;
+  background: #22164a;
+  border-bottom: 1px solid #ffffff22;
+}
+#backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: #0006;
+  touch-action: none;
+}
+#backdrop[hidden] {
+  display: none;
+}
+#panel h2 {
+  margin: 0;
+  font-size: 20px;
+}
+#panel h3 {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  opacity: 0.8;
+}
+#presets,
+#photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+#presets button,
+#photos button {
+  padding: 4px;
+  border-radius: 16px;
+  border: 3px solid transparent;
+  background: #ffffff1f;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#presets button.on,
+#photos button.on {
+  border-color: #ffe14d;
+  background: #ffe14d33;
+}
+#presets canvas,
+#photos canvas {
+  width: 100%;
+  display: block;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.btn.primary {
+  background: #ff5c8a;
+  border-color: #ffb3c8;
+}
+#styles {
+  display: flex;
+  gap: 6px;
+}
+.chip {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.chip.on {
+  background: #ffe14d;
+  color: #3b1d00;
+  border-color: #fff;
+}
+#photoPreview {
+  margin-top: 10px;
+}
+#photoPreview canvas {
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  background: #ffffff22;
+}
+.note {
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.8;
+  margin: 14px 0 0;
+}
+
+#busy {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0009;
+  backdrop-filter: blur(4px);
+  touch-action: none;
+}
+#busy[hidden] {
+  display: none;
+}
+#busy .box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 32px;
+  border-radius: 24px;
+  background: #22164af0;
+  border: 2px solid #ffffff44;
+  text-align: center;
+  max-width: 86vw;
+}
+#busy .spinner {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 8px solid #ffffff33;
+  border-top-color: #ffe14d;
+  animation: spin 0.8s linear infinite;
+  will-change: transform;
+}
+#busy p {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+#busy small {
+  opacity: 0.7;
+  font-size: 12px;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+#photos {
+  margin-bottom: 12px;
+}
+#photos:empty::before {
+  content: "まだ写真がありません。下のボタンから読み込めます。";
+  grid-column: 1 / -1;
+  font-size: 12px;
+  opacity: 0.7;
+}
+#photos button.photo {
+  position: relative;
+}
+#photos .del {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff4b6e;
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 0;
+  line-height: 0;
+}
+/* ✕ をフォントに頼らず線で描いて、正確に中心へ */
+#photos .del::before,
+#photos .del::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #fff;
+  transform: rotate(45deg);
+}
+#photos .del::after {
+  transform: rotate(-45deg);
+}
+#photoCount {
+  margin-left: 6px;
+  color: #ffe14d;
+}
+
+#btnClose {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+#presets button,
+#photos button {
+  position: relative;
+}
+.cnt {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  transform: translateX(-50%);
+  min-width: 28px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #000a;
+  color: #ffe14d;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.note-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.note-list li + li {
+  margin-top: 4px;
+}
+.note.small {
+  margin-top: 8px;
+  font-size: 11px;
+  opacity: 0.6;
+}

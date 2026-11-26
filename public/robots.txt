@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://punch-relief.aizutarou1008.workers.dev/sitemap.xml

@@ -1,0 +1,36 @@
+THIRD-PARTY NOTICES
+===================
+
+This application bundles the following third-party components. All of them run
+entirely in the user's browser; no image or landmark data is sent anywhere.
+
+1. @mediapipe/tasks-vision (JavaScript library + WASM runtime)
+   - Files: assets/landmarker-*.js, mediapipe/wasm/*
+   - Copyright: Google LLC
+   - License: Apache License, Version 2.0 (see mediapipe/LICENSE)
+   - Source: https://www.npmjs.com/package/@mediapipe/tasks-vision
+             https://github.com/google-ai-edge/mediapipe
+
+2. MediaPipe Face Landmarker model bundle (face_landmarker.task)
+   - File: mediapipe/face_landmarker.task
+   - Source: https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+   - Copyright: Google LLC
+   - The bundle contains the following models, each of whose model cards states
+     "Licensed under Apache License, Version 2.0":
+       * MediaPipe Face Mesh V2        (Model card, 2022-09-15)
+         https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf
+       * MediaPipe Blendshape V2       (Model card, 2022-11-11)
+         https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Blendshape%20V2.pdf
+       * MediaPipe BlazeFace (Short Range) (Model card, 2021-06-09)
+         https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Short%20Range).pdf
+   - Usage note from the model cards: the models predict facial landmarks only;
+     they do not provide facial recognition or identification and do not store
+     any unique face representation. This app uses them solely to cut out and
+     align a face for a cartoon-style avatar.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+these files except in compliance with the License. You may obtain a copy of the
+License at http://www.apache.org/licenses/LICENSE-2.0 (also bundled as
+mediapipe/LICENSE). Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
