@@ -29,6 +29,19 @@
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="ボコスカ！ストレス解消パンチ" />
     <meta name="twitter:description" content="タップ・クリックで相手をボコボコにできる、ストレス解消パンチゲーム。ヒットストップや効果音で爽快感たっぷり。相手の顔は好きな写真をイラスト風に変えて殴れます（写真は端末内だけで処理）。" />
+    <script>
+      // Google Analytics（開発中の localhost は計測しない。写真などの内容は送信しない）
+      if (location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        var s = document.createElement("script");
+        s.async = true;
+        s.src = "https://www.googletagmanager.com/gtag/js?id=G-TJHPVLH7X1";
+        document.head.appendChild(s);
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { dataLayer.push(arguments); };
+        gtag("js", new Date());
+        gtag("config", "G-TJHPVLH7X1");
+      }
+    </script>
   </head>
   <body>
     <div id="app">
@@ -78,7 +91,7 @@
           <li>⚠️ 自分の写真か、本人の同意を得た写真だけ使ってください</li>
         </ul>
         <p class="note small">
-          顔検出に Google MediaPipe を使用 ·
+          アクセス解析に Google Analytics、顔検出に MediaPipe を使用 ·
           <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener" style="color:#ffe14d">ライセンス</a>
         </p>
       </section>
