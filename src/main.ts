@@ -48,10 +48,13 @@ window.addEventListener("keydown", (e) => {
 // ---- 必殺技ボタン
 const btnSp = $("btnSp");
 const spFill = $("spFill");
+const spLabel = $("spLabel");
 game.onSp = (g) => {
   spFill.style.width = `${Math.round(g * 100)}%`;
   btnSp.classList.toggle("ready", g >= 1);
+  spLabel.textContent = g >= 1 ? "🔥 必殺技！（S）" : `必殺技ゲージ ${Math.floor(g * 100)}%`;
 };
+game.onSp(0);
 btnSp.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); game.fireSpecial(); });
 
 // ---- 100人斬りモード
@@ -64,9 +67,12 @@ const runEl = $("run");
 const runKills = $("runKills");
 const runTime = $("runTime");
 const result = $("result");
-const btnMode = $("btnMode");
+const modeFree = $("modeFree");
+const modeHundred = $("modeHundred");
+const runBar = $("runBar");
 game.onRun = ({ kills, time }) => {
   runKills.textContent = String(kills);
+  runBar.style.width = `${kills}%`;
   runTime.textContent = fmt(time);
 };
 game.onSwap = () => face.shuffleEnemy();
@@ -84,12 +90,14 @@ function applyMode(m: "free" | "hundred") {
   result.hidden = true;
   document.body.classList.toggle("hundred", hundred);
   runEl.hidden = !hundred;
-  btnMode.textContent = hundred ? "⚔️ 100人斬り" : "👊 ふつう";
+  modeFree.classList.toggle("on", !hundred);
+  modeHundred.classList.toggle("on", hundred);
   if (hundred) { face.enterTemp(); face.shuffleEnemy(); }
   else face.leaveTemp();
   game.setMode(m);
 }
-btnMode.addEventListener("click", () => { sfx.unlock(); applyMode(game.mode === "free" ? "hundred" : "free"); });
+modeFree.addEventListener("click", () => { sfx.unlock(); if (game.mode !== "free") applyMode("free"); });
+modeHundred.addEventListener("click", () => { sfx.unlock(); if (game.mode !== "hundred") applyMode("hundred"); });
 $("btnAgain").addEventListener("click", () => { result.hidden = true; game.resetRun(); face.shuffleEnemy(); });
 $("btnBack").addEventListener("click", () => applyMode("free"));
 
