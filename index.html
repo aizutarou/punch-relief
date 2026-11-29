@@ -48,15 +48,31 @@
       <canvas id="stage"></canvas>
 
       <div id="hud">
+        <div id="run" hidden><b id="runKills">0</b><span> / 100人</span><em id="runTime">0:00.0</em></div>
         <div id="combo"><span id="comboNum">0</span><small>COMBO</small></div>
+      </div>
+
+      <button id="btnSp" type="button" aria-label="必殺技"><span id="spFill"></span><b>🔥 必殺技</b></button>
+
+      <div id="result" hidden>
+        <div class="box">
+          <h2>100人斬り達成！</h2>
+          <p class="big" id="resTime">0:00.0</p>
+          <p id="resBest"></p>
+          <div class="row">
+            <button id="btnAgain" type="button" class="btn primary">もう一回</button>
+            <button id="btnBack" type="button" class="btn">ふつうモードへ</button>
+          </div>
+        </div>
       </div>
 
       <div id="bar">
         <button id="btnFace" type="button">😀 顔を変える</button>
+        <button id="btnMode" type="button">👊 ふつう</button>
         <button id="btnMute" type="button" aria-label="サウンド切替">🔊</button>
       </div>
 
-      <div id="hint">タップ / クリック / Space でパンチ！</div>
+      <div id="hint">タップ / クリック / Space でパンチ！　ゲージが溜まったら必殺技（S）</div>
 
       <div id="backdrop" hidden></div>
 

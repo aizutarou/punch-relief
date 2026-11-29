@@ -380,3 +380,71 @@ body {
   font-size: 11px;
   opacity: 0.6;
 }
+
+/* ---- 100人斬りモード / 必殺技 */
+#run {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 900;
+  color: #fff;
+  margin-bottom: 4px;
+}
+#run[hidden] { display: none; }
+#run b { font-size: 40px; color: #ffe14d; -webkit-text-stroke: 3px #3b1d00; paint-order: stroke fill; }
+#run span { font-size: 16px; }
+#run em { font-style: normal; font-size: 18px; margin-left: 8px; font-variant-numeric: tabular-nums; background: #0006; padding: 2px 10px; border-radius: 999px; }
+body.hundred #hud { top: calc(env(safe-area-inset-top) + 58px); }
+
+#btnSp {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 34px);
+  transform: translateX(-50%);
+  width: min(300px, 70vw);
+  padding: 0;
+  height: 48px;
+  font: inherit;
+  font-weight: 900;
+  font-size: 18px;
+  color: #fff;
+  border: 3px solid #ffffff66;
+  border-radius: 999px;
+  background: #00000066;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  backdrop-filter: blur(6px);
+}
+#btnSp b { position: relative; text-shadow: 0 2px 0 #0008; }
+#spFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg, #ff9a3c, #ffe14d);
+  transition: width 0.12s;
+}
+#btnSp.ready { border-color: #ffe14d; animation: ready 0.6s infinite alternate; }
+#btnSp:not(.ready) { cursor: default; }
+@keyframes ready { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.07); box-shadow: 0 0 22px #ffd24d; } }
+
+#result {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000a;
+  z-index: 40;
+}
+#result[hidden] { display: none; }
+#result .box {
+  background: #2b1b4a;
+  border: 3px solid #ffe14d;
+  border-radius: 20px;
+  padding: 24px 28px;
+  text-align: center;
+  max-width: 88vw;
+}
+#result h2 { margin: 0 0 8px; color: #ffe14d; font-size: 26px; }
+#result .big { font-size: 48px; font-weight: 900; margin: 6px 0; font-variant-numeric: tabular-nums; }
+#result .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }

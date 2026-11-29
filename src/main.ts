@@ -42,7 +42,56 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (!e.repeat) { sfx.unlock(); game.punchCenter(); }
   }
+  if (e.code === "KeyS" && !e.repeat && panel.hidden) game.fireSpecial();
 });
+
+// ---- 必殺技ボタン
+const btnSp = $("btnSp");
+const spFill = $("spFill");
+game.onSp = (g) => {
+  spFill.style.width = `${Math.round(g * 100)}%`;
+  btnSp.classList.toggle("ready", g >= 1);
+};
+btnSp.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); game.fireSpecial(); });
+
+// ---- 100人斬りモード
+const BEST_KEY = "punch.best100.v1";
+const fmt = (t: number) => {
+  const m = Math.floor(t / 60);
+  return `${m}:${(t - m * 60).toFixed(1).padStart(4, "0")}`;
+};
+const runEl = $("run");
+const runKills = $("runKills");
+const runTime = $("runTime");
+const result = $("result");
+const btnMode = $("btnMode");
+game.onRun = ({ kills, time }) => {
+  runKills.textContent = String(kills);
+  runTime.textContent = fmt(time);
+};
+game.onSwap = () => face.shuffleEnemy();
+game.onDone = (time) => {
+  let best = Infinity;
+  try { best = Number(localStorage.getItem(BEST_KEY)) || Infinity; } catch { /* noop */ }
+  const record = time < best;
+  if (record) { try { localStorage.setItem(BEST_KEY, String(time)); } catch { /* noop */ } best = time; }
+  $("resTime").textContent = fmt(time);
+  $("resBest").textContent = record ? "🎉 ベスト更新！" : `ベスト ${fmt(best)}`;
+  result.hidden = false;
+};
+function applyMode(m: "free" | "hundred") {
+  const hundred = m === "hundred";
+  result.hidden = true;
+  document.body.classList.toggle("hundred", hundred);
+  runEl.hidden = !hundred;
+  btnMode.textContent = hundred ? "⚔️ 100人斬り" : "👊 ふつう";
+  if (hundred) { face.enterTemp(); face.shuffleEnemy(); }
+  else face.leaveTemp();
+  game.setMode(m);
+}
+btnMode.addEventListener("click", () => { sfx.unlock(); applyMode(game.mode === "free" ? "hundred" : "free"); });
+$("btnAgain").addEventListener("click", () => { result.hidden = true; game.resetRun(); face.shuffleEnemy(); });
+$("btnBack").addEventListener("click", () => applyMode("free"));
 
 // ---- HUD
 const totalNum = $("totalNum");
@@ -140,7 +189,10 @@ function renderPresets() {
   fileLabel.classList.toggle("full", face.photos.length >= MAX_PHOTOS);
   fileNote.textContent = face.photos.length >= MAX_PHOTOS ? "※ 満杯です。新しく読み込むと、いちばん古い写真が入れ替わります。" : "";
 }
-face.onChange = renderPresets;
+face.onChange = () => {
+  if (panel.hidden) { game.hits = face.getHits(); totalNum.textContent = game.hits.toLocaleString(); }
+  else renderPresets();
+};
 renderPresets();
 
 const backdrop = $("backdrop");
@@ -197,3 +249,5 @@ $<HTMLInputElement>("file").addEventListener("change", (e) => {
   void applyPhoto(f);
   input.value = "";
 });
+
+if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;

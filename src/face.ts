@@ -527,6 +527,35 @@ export class FaceManager {
     this.changed();
   }
 
+  // ---- 100人斬りモード用: 敵をランダムに差し替える（選んでいた顔は保存し直さない）
+  private tempSnap: { kind: Kind; params: FaceParams; photoIndex: number } | null = null;
+
+  enterTemp() {
+    if (!this.tempSnap) this.tempSnap = { kind: this.kind, params: { ...this.params }, photoIndex: this.photoIndex };
+  }
+
+  leaveTemp() {
+    const s = this.tempSnap;
+    if (!s) return;
+    this.tempSnap = null;
+    this.kind = s.kind === "photo" && this.photos[s.photoIndex] ? "photo" : "preset";
+    this.params = s.params;
+    this.photoIndex = Math.min(s.photoIndex, Math.max(0, this.photos.length - 1));
+    this.changed();
+  }
+
+  /** プリセット全部＋保存した写真の中からランダムに1人（直前と同じ顔は避ける） */
+  shuffleEnemy() {
+    const cands: { key: string; apply: () => void }[] = [
+      ...PRESETS.map((p) => ({ key: this.presetKey(p.name), apply: () => { this.kind = "preset"; this.params = { ...p }; } })),
+      ...this.photos.map((ph, i) => ({ key: this.photoKey(ph), apply: () => { this.kind = "photo"; this.photoIndex = i; } })),
+    ];
+    const cur = this.key;
+    const pool = cands.length > 1 ? cands.filter((c) => c.key !== cur) : cands;
+    pool[Math.floor(Math.random() * pool.length)].apply();
+    this.changed();
+  }
+
   private changed() {
     this.lastKey = "";
     this.save();
@@ -535,7 +564,7 @@ export class FaceManager {
 
   private save() {
     try {
-      localStorage.setItem(KEY_FACE, JSON.stringify({ kind: this.kind, params: this.params, photoIndex: this.photoIndex }));
+      localStorage.setItem(KEY_FACE, JSON.stringify(this.tempSnap ?? { kind: this.kind, params: this.params, photoIndex: this.photoIndex }));
       localStorage.setItem(KEY_PHOTOS, JSON.stringify(this.photos.map((p) => ({ id: p.id, url: encode(p.canvas), layout: p.layout }))));
       localStorage.removeItem(KEY_OLD_PHOTO);
       localStorage.removeItem(KEY_OLD_META);

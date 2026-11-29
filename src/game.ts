@@ -17,6 +17,8 @@ interface Punch {
   tx: number;
   ty: number;
   willHit: boolean;
+  force?: boolean;
+  fin?: boolean;
   hit: boolean;
 }
 interface Ring { x: number; y: number; r0: number; r1: number; t: number; life: number; lw: number; color: string }
@@ -54,6 +56,27 @@ export class Game {
   combo = 0;
   private comboT = 0;
   onStats?: (s: Stats) => void;
+
+  // ---- 100人斬りモード
+  static readonly GOAL = 100;
+  static readonly HITS_PER_ENEMY = 7;
+  mode: "free" | "hundred" = "free";
+  kills = 0;
+  runT = 0;
+  private running = false;
+  private done = false;
+  private enemyHits = 0;
+  private runEmitT = 0;
+  onRun?: (s: { kills: number; time: number }) => void;
+  onDone?: (time: number) => void;
+  /** 敵が飛んでいって次の敵に入れ替わる時に呼ばれる */
+  onSwap?: () => void;
+
+  // ---- 必殺技
+  static readonly SP_HITS = 30;
+  sp = 0;
+  private spec = { on: false, n: 0, tmr: 0, final: false };
+  onSp?: (gauge: number) => void;
 
   // ターゲット（相手）の状態。すべてバネで元の位置に戻る
   private T = {
@@ -141,10 +164,10 @@ export class Game {
 
   // ------------------------------------------------------------ input
   /** タップ位置へパンチ。連打OK（複数のパンチが同時進行する） */
-  punch(x: number, y: number) {
+  punch(x: number, y: number, force = false, fin = false) {
     this.sfx.unlock();
     const { u } = this;
-    const willHit = this.hitTest(x, y);
+    const willHit = force || this.hitTest(x, y);
     const p: Punch = {
       side: this.nextSide,
       t: 0,
@@ -153,6 +176,8 @@ export class Game {
       tx: x,
       ty: Math.min(y, this.H * 0.86),
       willHit,
+      force,
+      fin,
       hit: false,
     };
     this.nextSide = (this.nextSide * -1) as 1 | -1;
@@ -170,7 +195,7 @@ export class Game {
 
   private hitTest(px: number, py: number) {
     const T = this.T;
-    if (T.mode === "flying") return false;
+    if (T.mode === "flying" || this.done) return false;
     const s = this.tu * T.zs;
     const cx = this.cx + T.x;
     const cy = this.cy + T.y;
@@ -191,6 +216,12 @@ export class Game {
     this.shake *= Math.exp(-realDt * 13);
     this.flash = Math.max(0, this.flash - realDt * 4.5);
     this.pulse = Math.max(0, this.pulse - realDt * 6);
+
+    if (this.running && !this.done) {
+      this.runT += realDt;
+      this.runEmitT -= realDt;
+      if (this.runEmitT <= 0) { this.runEmitT = 0.05; this.emitRun(); }
+    }
 
     let dt = realDt;
     if (this.hitstop > 0) {
@@ -238,6 +269,12 @@ export class Game {
         T.rot -= Math.round(T.rot / TAU) * TAU;
         T.returning = true;
         this.sfx.boing();
+        if (this.mode === "hundred") {
+          T.damage = 0;
+          T.lastHit = -9;
+          if (this.done) this.onDone?.(this.runT);
+          else this.onSwap?.();
+        }
       }
     } else {
       const k = T.returning ? 55 : 120;
@@ -261,13 +298,32 @@ export class Game {
     T.moodT -= dt;
     if (this.time - T.lastHit > 1.2) T.damage = Math.max(0, T.damage - 0.15 * dt);
 
+    // 必殺技の連打
+    const sp = this.spec;
+    if (sp.on && !sp.final) {
+      sp.tmr -= dt;
+      while (sp.tmr <= 0 && !sp.final) {
+        sp.tmr += 0.06;
+        sp.n++;
+        sp.final = sp.n >= 14;
+        const s = this.tu * T.zs;
+        const fin = sp.final;
+        this.punch(
+          this.cx + T.x + rnd(-80, 80) * s * (fin ? 0.2 : 1),
+          this.cy + T.y - 185 * s + rnd(-45, 55) * s * (fin ? 0.2 : 1),
+          true,
+          fin,
+        );
+      }
+    }
+
     // パンチ進行
     for (const p of this.punches) {
       if (!p.hit) {
         p.t += dt;
         if (p.t >= p.dur) {
           p.hit = true;
-          if (p.willHit && this.hitTest(p.tx, p.ty)) this.onHit(p);
+          if (p.willHit && (p.force || this.hitTest(p.tx, p.ty))) this.onHit(p);
           else this.onWhiff(p);
         }
       } else {
@@ -293,11 +349,49 @@ export class Game {
     this.pops = this.pops.filter((p) => p.t < p.life);
   }
 
+  private emitRun() {
+    this.onRun?.({ kills: this.kills, time: this.runT });
+  }
+
+  /** モード切替・やり直し */
+  setMode(m: "free" | "hundred") {
+    this.mode = m;
+    this.resetRun();
+  }
+
+  resetRun() {
+    this.kills = 0;
+    this.runT = 0;
+    this.running = false;
+    this.done = false;
+    this.enemyHits = 0;
+    this.spec = { on: false, n: 0, tmr: 0, final: false };
+    const T = this.T;
+    T.mode = "idle";
+    T.returning = true;
+    T.damage = 0;
+    this.emitRun();
+  }
+
+  /** 必殺技。ゲージが満タンの時だけ発動 */
+  fireSpecial(): boolean {
+    if (this.sp < 1 || this.spec.on || this.done || this.T.mode === "flying") return false;
+    this.sfx.unlock();
+    this.sp = 0;
+    this.spec = { on: true, n: 0, tmr: 0, final: false };
+    this.flash = 0.6;
+    this.flashColor = "#ffd24d";
+    this.pops.push({ x: this.cx, y: this.H * 0.72, t: 0, life: 0.8, text: "必殺技!!", size: 64 * this.u, rot: 0.06, color: "#ffe14d" });
+    this.onSp?.(0);
+    return true;
+  }
+
   private emit() {
     this.onStats?.({ hits: this.hits, combo: this.combo });
   }
 
   private onWhiff(p: Punch) {
+    if (p.fin) this.spec.on = false;
     this.rings.push({ x: p.tx, y: p.ty, r0: 6 * this.u, r1: 50 * this.u, t: 0, life: 0.2, lw: 4, color: "rgba(255,255,255,0.7)" });
   }
 
@@ -307,7 +401,26 @@ export class Game {
     this.combo++;
     this.comboT = 1.4;
     const combo = this.combo;
-    const heavy = combo % 7 === 0;
+    const sp = this.spec;
+    const inSp = sp.on;
+    if (this.mode === "hundred" && !this.running && !this.done) { this.running = true; this.runT = 0; }
+    let heavy: boolean;
+    if (inSp) heavy = !!p.fin;
+    else if (this.mode === "hundred") heavy = ++this.enemyHits >= Game.HITS_PER_ENEMY;
+    else heavy = combo % 7 === 0;
+    if (!inSp) {
+      const was = this.sp;
+      this.sp = Math.min(1, this.sp + 1 / Game.SP_HITS);
+      if (was < 1 && this.sp >= 1) this.pops.push({ x: this.cx, y: this.H * 0.78, t: 0, life: 1.1, text: "必殺技OK!", size: 46 * u, rot: -0.1, color: "#ff9a3c" });
+      this.onSp?.(this.sp);
+    }
+    const big = inSp && !!p.fin;
+    if (heavy && this.mode === "hundred") {
+      this.kills++;
+      this.enemyHits = 0;
+      if (this.kills >= Game.GOAL) { this.done = true; this.running = false; this.emitRun(); }
+      else this.emitRun();
+    }
     const power = heavy ? 1 : 0.7 + 0.3 * Math.min(combo, 8) / 8;
 
     const s = this.tu * T.zs;
@@ -327,8 +440,8 @@ export class Game {
       T.flyT = 0.75;
       T.returning = false;
       const dx = Math.abs(pushx) < 0.3 ? (Math.random() < 0.5 ? -1 : 1) * 0.7 : pushx;
-      T.vx = dx * 2300 * u;
-      T.vy = -1700 * u;
+      T.vx = dx * (big ? 3000 : 2300) * u;
+      T.vy = (big ? -2100 : -1700) * u;
       T.vr = Math.sign(dx) * rnd(10, 14);
       T.vz = -1.1;
     } else {
@@ -342,10 +455,10 @@ export class Game {
     T.vhy -= 300 * power;
 
     // ヒットストップ
-    this.hitstop = Math.max(this.hitstop, heavy ? 0.17 : combo > 6 ? 0.045 : 0.065);
+    this.hitstop = Math.max(this.hitstop, big ? 0.28 : heavy ? 0.17 : inSp ? 0.02 : combo > 6 ? 0.045 : 0.065);
 
     // 画面演出
-    this.shake = Math.max(this.shake, (heavy ? 30 : 9 + 8 * power) * u);
+    this.shake = Math.max(this.shake, (big ? 60 : heavy ? 30 : 9 + 8 * power) * u);
     this.flash = Math.max(this.flash, heavy ? 0.75 : 0.22);
     this.flashColor = heavy ? "#ffe9a8" : "#fff";
     this.pulse = 1;
@@ -377,6 +490,16 @@ export class Game {
       size: (heavy ? 84 : 52 + 6 * Math.min(combo, 6)) * u, rot: rnd(-0.3, 0.3),
       color: heavy ? "#ff4b4b" : "#ffe14d",
     });
+
+    if (big) {
+      this.flash = 1;
+      this.flashColor = "#fff6c2";
+      for (let i = 0; i < 3; i++) {
+        this.rings.push({ x: hx, y: hy, r0: 10 * u, r1: (500 + i * 220) * u, t: -i * 0.08, life: 0.6, lw: (22 - i * 5) * u, color: i % 2 ? "#ffd24d" : "#fff" });
+      }
+      this.pops.push({ x: this.cx, y: this.H * 0.3, t: 0, life: 1.2, text: "必殺!! ボコスカ砲!!", size: 74 * u, rot: -0.08, color: "#ff4b4b" });
+      sp.on = false;
+    }
 
     // 音・振動
     this.sfx.hit(power, combo, heavy);
@@ -674,8 +797,8 @@ export class Game {
   private drawRings() {
     const { ctx } = this;
     for (const r of this.rings) {
-      const q = r.t / r.life;
-      ctx.globalAlpha = 1 - q;
+      const q = Math.max(0, r.t / r.life);
+      ctx.globalAlpha = r.t < 0 ? 0 : 1 - q;
       ctx.strokeStyle = r.color;
       ctx.lineWidth = Math.max(1, r.lw * (1 - q));
       ctx.beginPath();
