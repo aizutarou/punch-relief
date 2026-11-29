@@ -31,6 +31,7 @@ export interface Stats { hits: number; combo: number }
 
 const WORDS = ["ドガッ!", "バキッ!", "ボコッ!", "ガツン!", "ドスッ!", "ベシッ!"];
 const HEAVY_WORDS = ["ふっとべ〜!!", "ドッカーン!!", "SMASH!!"];
+const RUSH_WORDS = ["ボコボコボコ!!", "ドガドガドガ!!", "ぶっ飛べ!!"];
 
 export class Game {
   private ctx: CanvasRenderingContext2D;
@@ -396,7 +397,7 @@ export class Game {
     this.spec = { on: true, n: 0, tmr: 0, total: this.mode === "hundred" ? Game.RUSH_HUNDRED : Game.RUSH_FREE };
     this.flash = 0.6;
     this.flashColor = "#ffd24d";
-    this.pops.push({ x: this.cx, y: this.H * 0.72, t: 0, life: 0.8, text: "必殺・連続撃破!!", size: 52 * this.u, rot: 0.06, color: "#ffe14d" });
+    this.pops.push({ x: this.cx, y: this.H * 0.72, t: 0, life: 0.8, text: "必殺!! ボコスカ乱舞!!", size: 52 * this.u, rot: 0.06, color: "#ffe14d" });
     this.onSp?.(0);
     return true;
   }
@@ -498,7 +499,7 @@ export class Game {
         color: ["#ffe14d", "#fff", "#ff9a3c", "#ff6b9a"][i % 4], star: i % 3 !== 0,
       });
     }
-    const words = heavy ? HEAVY_WORDS : WORDS;
+    const words = inSp && !big ? RUSH_WORDS : heavy ? HEAVY_WORDS : WORDS;
     this.pops.push({
       x: hx + rnd(-30, 30) * u, y: hy - 50 * u, t: 0, life: heavy ? 0.9 : 0.55,
       text: words[Math.floor(Math.random() * words.length)],
