@@ -25,6 +25,10 @@ const sfx = new Sfx();
 const face = new FaceManager();
 const canvas = $<HTMLCanvasElement>("stage");
 const game = new Game(canvas, sfx, face);
+/** パネルや説明を開いている間はゲームを止める */
+function syncPause() {
+  game.paused = !$("panel").hidden || !$("about").hidden;
+}
 
 // ---- 入力（pointer events: マウス/タッチ/ペンを統一。マルチタッチ連打も1タップ=1パンチ）
 canvas.addEventListener(
@@ -42,7 +46,115 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (!e.repeat) { sfx.unlock(); game.punchCenter(); }
   }
+  if (e.code === "KeyS" && !e.repeat && panel.hidden) game.fireSpecial();
 });
+
+// ---- 必殺技ボタン
+const btnSp = $("btnSp");
+const spFill = $("spFill");
+const spLabel = $("spLabel");
+game.onSp = (g) => {
+  btnSp.classList.toggle("near", g >= 0.8 && g < 1);
+  spFill.style.width = `${Math.round(g * 100)}%`;
+  btnSp.classList.toggle("ready", g >= 1);
+  spLabel.textContent = g >= 1 ? "🔥 必殺技！（S）" : `必殺技ゲージ ${Math.floor(g * 100)}%`;
+};
+game.onSp(0);
+btnSp.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); game.fireSpecial(); });
+
+// ---- 100人斬りモード
+const BEST_KEY = "punch.best100.v1";
+const fmt = (t: number) => {
+  const m = Math.floor(t / 60);
+  return `${m}:${(t - m * 60).toFixed(1).padStart(4, "0")}`;
+};
+const runEl = $("run");
+const runKills = $("runKills");
+const runTime = $("runTime");
+const result = $("result");
+const modeFree = $("modeFree");
+const modeHundred = $("modeHundred");
+const runBar = $("runBar");
+game.onRun = ({ kills, time }) => {
+  runKills.textContent = String(kills);
+  runBar.style.width = `${kills}%`;
+  runTime.textContent = fmt(time);
+};
+let lastTime = 0;
+const shareText = () => `「ボコスカ！ストレス解消パンチ」で100人斬りを ${fmt(lastTime)} で達成！`;
+const shareUrl = () => location.origin + "/";
+const shareMsg = $("shareMsg");
+
+async function copyText(t: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch { /* 古い端末向けの代替へ */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = t;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-999px;top:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+$("btnShare").addEventListener("click", async () => {
+  const text = shareText();
+  const url = shareUrl();
+  shareMsg.textContent = "";
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ text, url });
+      return;
+    } catch (e) {
+      if ((e as DOMException).name === "AbortError") return; // 自分で閉じた
+    }
+  }
+  const full = `${text}\n${url}`;
+  shareMsg.textContent = (await copyText(full))
+    ? "✅ コピーしました。貼り付けてシェアできます"
+    : `共有メニューを開けませんでした。下の文章をコピーしてください：\n${full}`;
+});
+$("btnX").addEventListener("click", () => {
+  ($("btnX") as HTMLAnchorElement).href =
+    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`;
+});
+game.onSwap = () => face.shuffleEnemy();
+game.onDone = (time) => {
+  let best = Infinity;
+  try { best = Number(localStorage.getItem(BEST_KEY)) || Infinity; } catch { /* noop */ }
+  const record = time < best;
+  if (record) { try { localStorage.setItem(BEST_KEY, String(time)); } catch { /* noop */ } best = time; }
+  lastTime = time;
+  ($("btnX") as HTMLAnchorElement).href =
+    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`;
+  $("shareMsg").textContent = "";
+  $("resTime").textContent = fmt(time);
+  $("resBest").textContent = record ? "🎉 ベスト更新！" : `ベスト ${fmt(best)}`;
+  result.hidden = false;
+};
+function applyMode(m: "free" | "hundred") {
+  const hundred = m === "hundred";
+  result.hidden = true;
+  document.body.classList.toggle("hundred", hundred);
+  runEl.hidden = !hundred;
+  modeFree.classList.toggle("on", !hundred);
+  modeHundred.classList.toggle("on", hundred);
+  if (hundred) { face.enterTemp(); face.shuffleEnemy(); }
+  else face.leaveTemp();
+  game.setMode(m);
+}
+modeFree.addEventListener("click", () => { sfx.unlock(); if (game.mode !== "free") applyMode("free"); });
+modeHundred.addEventListener("click", () => { sfx.unlock(); if (game.mode !== "hundred") applyMode("hundred"); });
+$("btnResClose").addEventListener("click", () => { result.hidden = true; game.resetRun(); face.shuffleEnemy(); });
 
 // ---- HUD
 const totalNum = $("totalNum");
@@ -61,13 +173,13 @@ game.onStats = ({ hits, combo }) => {
   lastCombo = combo;
 };
 
-// ---- ミュート
-const btnMute = $("btnMute");
-btnMute.addEventListener("click", () => {
-  sfx.unlock();
-  sfx.setMuted(!sfx.muted);
-  btnMute.textContent = sfx.muted ? "🔇" : "🔊";
-});
+// ---- このアプリについて
+const about = $("about");
+const setAbout = (open: boolean) => { about.hidden = !open; syncPause(); };
+$("btnInfo").addEventListener("click", () => setAbout(true));
+$("btnAboutClose").addEventListener("click", () => setAbout(false));
+about.addEventListener("pointerdown", (e) => { if (e.target === about) setAbout(false); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") setAbout(false); });
 
 // ---- 顔パネル
 const panel = $("panel");
@@ -140,13 +252,17 @@ function renderPresets() {
   fileLabel.classList.toggle("full", face.photos.length >= MAX_PHOTOS);
   fileNote.textContent = face.photos.length >= MAX_PHOTOS ? "※ 満杯です。新しく読み込むと、いちばん古い写真が入れ替わります。" : "";
 }
-face.onChange = renderPresets;
+face.onChange = () => {
+  if (panel.hidden) { game.hits = face.getHits(); totalNum.textContent = game.hits.toLocaleString(); }
+  else renderPresets();
+};
 renderPresets();
 
 const backdrop = $("backdrop");
 const setPanel = (open: boolean) => {
   panel.hidden = !open;
   backdrop.hidden = !open;
+  syncPause();
   if (open) {
     renderPresets();
     panel.scrollTop = 0;
@@ -197,3 +313,5 @@ $<HTMLInputElement>("file").addEventListener("change", (e) => {
   void applyPhoto(f);
   input.value = "";
 });
+
+if (import.meta.env.DEV) (window as unknown as { __game: Game }).__game = game;

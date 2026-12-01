@@ -17,6 +17,9 @@ interface Punch {
   tx: number;
   ty: number;
   willHit: boolean;
+  force?: boolean;
+  fin?: boolean;
+  last?: boolean;
   hit: boolean;
 }
 interface Ring { x: number; y: number; r0: number; r1: number; t: number; life: number; lw: number; color: string }
@@ -28,6 +31,14 @@ export interface Stats { hits: number; combo: number }
 
 const WORDS = ["ドガッ!", "バキッ!", "ボコッ!", "ガツン!", "ドスッ!", "ベシッ!"];
 const HEAVY_WORDS = ["ふっとべ〜!!", "ドッカーン!!", "SMASH!!"];
+const MILESTONES: Record<number, [string, string]> = {
+  25: ["まず25人!", "#7fd8ff"],
+  50: ["折り返し!! 50人!", "#ffe14d"],
+  75: ["あと25人!!", "#ff9a3c"],
+  90: ["ラスト10人!!", "#ff4b4b"],
+};
+const STAGE_TINT = ["", "rgba(60,140,255,0.13)", "rgba(255,200,40,0.14)", "rgba(255,50,50,0.2)"];
+const RUSH_WORDS = ["ボコボコボコ!!", "ドガドガドガ!!", "ぶっ飛べ!!"];
 
 export class Game {
   private ctx: CanvasRenderingContext2D;
@@ -55,6 +66,32 @@ export class Game {
   private comboT = 0;
   onStats?: (s: Stats) => void;
 
+  // ---- 100人斬りモード
+  static readonly GOAL = 100;
+  static readonly HITS_PER_ENEMY = 7;
+  mode: "free" | "hundred" = "free";
+  kills = 0;
+  runT = 0;
+  /** 顔パネルなどを開いている間は止める（タイムも進めない） */
+  paused = false;
+  private running = false;
+  private done = false;
+  private enemyHits = 0;
+  private runEmitT = 0;
+  onRun?: (s: { kills: number; time: number }) => void;
+  onDone?: (time: number) => void;
+  /** 敵が飛んでいって次の敵に入れ替わる時に呼ばれる */
+  onSwap?: () => void;
+
+  // ---- 必殺技
+  static readonly SP_HITS = 35;
+  /** 必殺技でまとめて倒す人数 */
+  static readonly RUSH_HUNDRED = 10;
+  static readonly RUSH_FREE = 6;
+  sp = 0;
+  private spec = { on: false, n: 0, tmr: 0, total: 0 };
+  onSp?: (gauge: number) => void;
+
   // ターゲット（相手）の状態。すべてバネで元の位置に戻る
   private T = {
     x: 0, vx: 0, y: 0, vy: 0, rot: 0, vr: 0, zs: 1, vz: 0,
@@ -70,9 +107,10 @@ export class Game {
     window.addEventListener("orientationchange", () => setTimeout(() => this.resize(), 100));
     let last = performance.now();
     const loop = (now: number) => {
-      const dt = Math.min(0.033, (now - last) / 1000);
+      const raw = (now - last) / 1000;
       last = now;
-      this.frame(dt);
+      // 物理は最大33msで刻む。タイム計測は実時間（ただしタブ復帰時の飛びを防ぐため上限0.25秒）
+      this.frame(Math.min(0.033, raw), Math.min(0.25, raw));
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -141,10 +179,11 @@ export class Game {
 
   // ------------------------------------------------------------ input
   /** タップ位置へパンチ。連打OK（複数のパンチが同時進行する） */
-  punch(x: number, y: number) {
+  punch(x: number, y: number, force = false, fin = false, last = false) {
     this.sfx.unlock();
+    if (this.paused) return;
     const { u } = this;
-    const willHit = this.hitTest(x, y);
+    const willHit = force || this.hitTest(x, y);
     const p: Punch = {
       side: this.nextSide,
       t: 0,
@@ -153,6 +192,9 @@ export class Game {
       tx: x,
       ty: Math.min(y, this.H * 0.86),
       willHit,
+      force,
+      fin,
+      last,
       hit: false,
     };
     this.nextSide = (this.nextSide * -1) as 1 | -1;
@@ -170,7 +212,7 @@ export class Game {
 
   private hitTest(px: number, py: number) {
     const T = this.T;
-    if (T.mode === "flying") return false;
+    if (T.mode === "flying" || this.done) return false;
     const s = this.tu * T.zs;
     const cx = this.cx + T.x;
     const cy = this.cy + T.y;
@@ -186,11 +228,21 @@ export class Game {
   }
 
   // ------------------------------------------------------------ update
-  private frame(realDt: number) {
+  private frame(realDt: number, wallDt: number) {
     this.time += realDt;
     this.shake *= Math.exp(-realDt * 13);
     this.flash = Math.max(0, this.flash - realDt * 4.5);
     this.pulse = Math.max(0, this.pulse - realDt * 6);
+
+    if (this.paused) {
+      this.render();
+      return;
+    }
+    if (this.running && !this.done) {
+      this.runT += wallDt;
+      this.runEmitT -= wallDt;
+      if (this.runEmitT <= 0) { this.runEmitT = 0.05; this.emitRun(); }
+    }
 
     let dt = realDt;
     if (this.hitstop > 0) {
@@ -234,10 +286,15 @@ export class Game {
         T.vy *= -0.5;
       }
       if (T.flyT <= 0) {
-        T.mode = "idle";
-        T.rot -= Math.round(T.rot / TAU) * TAU;
-        T.returning = true;
-        this.sfx.boing();
+        if (this.mode === "hundred") {
+          if (this.done) { T.mode = "idle"; T.returning = true; this.onDone?.(this.runT); }
+          else this.summonEnemy(false);
+        } else {
+          T.mode = "idle";
+          T.rot -= Math.round(T.rot / TAU) * TAU;
+          T.returning = true;
+          this.sfx.boing();
+        }
       }
     } else {
       const k = T.returning ? 55 : 120;
@@ -261,13 +318,30 @@ export class Game {
     T.moodT -= dt;
     if (this.time - T.lastHit > 1.2) T.damage = Math.max(0, T.damage - 0.15 * dt);
 
+    // 必殺技: 次々と敵を呼び出して吹っ飛ばす
+    const sp = this.spec;
+    if (sp.on) {
+      sp.tmr -= dt;
+      if (sp.tmr <= 0) {
+        if (sp.n >= sp.total || this.done) {
+          sp.on = false;
+        } else {
+          sp.tmr += 0.15;
+          sp.n++;
+          if (sp.n > 1 || this.T.mode === "flying") this.summonEnemy(true);
+          const s = this.tu;
+          this.punch(this.cx + rnd(-30, 30) * s, this.cy - 185 * s + rnd(-20, 30) * s, true, true, sp.n >= sp.total);
+        }
+      }
+    }
+
     // パンチ進行
     for (const p of this.punches) {
       if (!p.hit) {
         p.t += dt;
         if (p.t >= p.dur) {
           p.hit = true;
-          if (p.willHit && this.hitTest(p.tx, p.ty)) this.onHit(p);
+          if (p.willHit && (p.force || this.hitTest(p.tx, p.ty))) this.onHit(p);
           else this.onWhiff(p);
         }
       } else {
@@ -293,11 +367,82 @@ export class Game {
     this.pops = this.pops.filter((p) => p.t < p.life);
   }
 
+  /** 節目の演出: 紙吹雪・フラッシュ・大きな文字 */
+  private celebrate(text: string, color: string, confetti: number) {
+    const { u } = this;
+    this.flash = Math.max(this.flash, 0.7);
+    this.flashColor = color;
+    for (let i = 0; i < 3; i++) {
+      this.rings.push({ x: this.cx, y: this.H * 0.4, r0: 10 * u, r1: (380 + i * 200) * u, t: -i * 0.1, life: 0.7, lw: 16 * u, color: i % 2 ? color : "#fff" });
+    }
+    const cols = ["#ffe14d", "#ff6b9a", "#7fd8ff", "#9cff8a", "#ff9a3c", "#fff"];
+    for (let i = 0; i < confetti; i++) {
+      this.parts.push({
+        x: rnd(0, this.W), y: rnd(-80, -10) * u, vx: rnd(-120, 120) * u, vy: rnd(100, 500) * u,
+        t: 0, life: rnd(1.3, 2.2), size: rnd(8, 16) * u, rot: rnd(0, TAU), vr: rnd(-10, 10),
+        color: cols[i % cols.length], star: i % 3 === 0,
+      });
+    }
+    this.pops.push({ x: this.cx, y: this.H * 0.42, t: 0, life: 1.6, text, size: 66 * u, rot: -0.06, color });
+    if (navigator.vibrate) navigator.vibrate([20, 30, 20, 30, 40]);
+  }
+
+  /** 次の敵をその場に素早く呼び出す（ポンと拡大して登場） */
+  private summonEnemy(inRush: boolean) {
+    const T = this.T;
+    T.mode = "idle";
+    T.returning = false;
+    T.x = 0; T.vx = 0; T.y = 0; T.vy = 0; T.rot = 0; T.vr = 0;
+    T.zs = 0.55; T.vz = 7;
+    T.sq = 0; T.vsq = 0; T.damage = 0; T.lastHit = -9; T.moodT = 0;
+    this.enemyHits = 0;
+    if (this.mode === "hundred") this.onSwap?.();
+    if (!inRush) this.sfx.boing();
+  }
+
+  private emitRun() {
+    this.onRun?.({ kills: this.kills, time: this.runT });
+  }
+
+  /** モード切替・やり直し */
+  setMode(m: "free" | "hundred") {
+    this.mode = m;
+    this.resetRun();
+  }
+
+  resetRun() {
+    this.kills = 0;
+    this.runT = 0;
+    this.running = false;
+    this.done = false;
+    this.enemyHits = 0;
+    this.spec = { on: false, n: 0, tmr: 0, total: 0 };
+    const T = this.T;
+    T.mode = "idle";
+    T.returning = true;
+    T.damage = 0;
+    this.emitRun();
+  }
+
+  /** 必殺技。ゲージが満タンの時だけ発動 */
+  fireSpecial(): boolean {
+    if (this.paused || this.sp < 1 || this.spec.on || this.done) return false;
+    this.sfx.unlock();
+    this.sp = 0;
+    this.spec = { on: true, n: 0, tmr: 0, total: this.mode === "hundred" ? Game.RUSH_HUNDRED : Game.RUSH_FREE };
+    this.flash = 0.6;
+    this.flashColor = "#ffd24d";
+    this.pops.push({ x: this.cx, y: this.H * 0.72, t: 0, life: 0.8, text: "必殺!! ボコスカ乱舞!!", size: 52 * this.u, rot: 0.06, color: "#ffe14d" });
+    this.onSp?.(0);
+    return true;
+  }
+
   private emit() {
     this.onStats?.({ hits: this.hits, combo: this.combo });
   }
 
   private onWhiff(p: Punch) {
+    if (p.last) this.spec.on = false;
     this.rings.push({ x: p.tx, y: p.ty, r0: 6 * this.u, r1: 50 * this.u, t: 0, life: 0.2, lw: 4, color: "rgba(255,255,255,0.7)" });
   }
 
@@ -307,7 +452,31 @@ export class Game {
     this.combo++;
     this.comboT = 1.4;
     const combo = this.combo;
-    const heavy = combo % 7 === 0;
+    const sp = this.spec;
+    const inSp = sp.on;
+    if (this.mode === "hundred" && !this.running && !this.done) { this.running = true; this.runT = 0; }
+    let heavy: boolean;
+    if (inSp) heavy = true;
+    else if (this.mode === "hundred") heavy = ++this.enemyHits >= Game.HITS_PER_ENEMY;
+    else heavy = combo % 7 === 0;
+    if (!inSp) {
+      const was = this.sp;
+      this.sp = Math.min(1, this.sp + 1 / Game.SP_HITS);
+      if (was < 1 && this.sp >= 1) this.pops.push({ x: this.cx, y: this.H * 0.78, t: 0, life: 1.1, text: "必殺技OK!", size: 46 * u, rot: -0.1, color: "#ff9a3c" });
+      this.onSp?.(this.sp);
+    }
+    const big = inSp && !!p.last;
+    if (heavy && this.mode === "hundred") {
+      this.kills++;
+      this.enemyHits = 0;
+      if (this.kills >= Game.GOAL) { this.done = true; this.running = false; this.emitRun(); this.celebrate("100人斬り達成!!", "#ffe14d", 140); }
+      else {
+        this.emitRun();
+        const m = MILESTONES[this.kills];
+        if (m) this.celebrate(m[0], m[1], 70);
+        else if (this.kills % 10 === 0) this.pops.push({ x: this.cx, y: this.H * 0.26, t: 0, life: 0.9, text: `${this.kills}人!`, size: 56 * u, rot: -0.06, color: "#ffffff" });
+      }
+    }
     const power = heavy ? 1 : 0.7 + 0.3 * Math.min(combo, 8) / 8;
 
     const s = this.tu * T.zs;
@@ -324,11 +493,11 @@ export class Game {
 
     if (heavy) {
       T.mode = "flying";
-      T.flyT = 0.75;
+      T.flyT = this.mode === "hundred" ? 0.3 : 0.75;
       T.returning = false;
       const dx = Math.abs(pushx) < 0.3 ? (Math.random() < 0.5 ? -1 : 1) * 0.7 : pushx;
-      T.vx = dx * 2300 * u;
-      T.vy = -1700 * u;
+      T.vx = dx * (big ? 3000 : 2300) * u;
+      T.vy = (big ? -2100 : -1700) * u;
       T.vr = Math.sign(dx) * rnd(10, 14);
       T.vz = -1.1;
     } else {
@@ -342,10 +511,10 @@ export class Game {
     T.vhy -= 300 * power;
 
     // ヒットストップ
-    this.hitstop = Math.max(this.hitstop, heavy ? 0.17 : combo > 6 ? 0.045 : 0.065);
+    this.hitstop = Math.max(this.hitstop, big ? 0.28 : inSp ? 0.03 : heavy ? (this.mode === "hundred" ? 0.09 : 0.17) : combo > 6 ? 0.045 : 0.065);
 
     // 画面演出
-    this.shake = Math.max(this.shake, (heavy ? 30 : 9 + 8 * power) * u);
+    this.shake = Math.max(this.shake, (big ? 60 : heavy ? 30 : 9 + 8 * power) * u);
     this.flash = Math.max(this.flash, heavy ? 0.75 : 0.22);
     this.flashColor = heavy ? "#ffe9a8" : "#fff";
     this.pulse = 1;
@@ -370,13 +539,23 @@ export class Game {
         color: ["#ffe14d", "#fff", "#ff9a3c", "#ff6b9a"][i % 4], star: i % 3 !== 0,
       });
     }
-    const words = heavy ? HEAVY_WORDS : WORDS;
+    const words = inSp && !big ? RUSH_WORDS : heavy ? HEAVY_WORDS : WORDS;
     this.pops.push({
       x: hx + rnd(-30, 30) * u, y: hy - 50 * u, t: 0, life: heavy ? 0.9 : 0.55,
       text: words[Math.floor(Math.random() * words.length)],
       size: (heavy ? 84 : 52 + 6 * Math.min(combo, 6)) * u, rot: rnd(-0.3, 0.3),
       color: heavy ? "#ff4b4b" : "#ffe14d",
     });
+
+    if (big) {
+      this.flash = 1;
+      this.flashColor = "#fff6c2";
+      for (let i = 0; i < 3; i++) {
+        this.rings.push({ x: hx, y: hy, r0: 10 * u, r1: (500 + i * 220) * u, t: -i * 0.08, life: 0.6, lw: (22 - i * 5) * u, color: i % 2 ? "#ffd24d" : "#fff" });
+      }
+      this.pops.push({ x: this.cx, y: this.H * 0.3, t: 0, life: 1.2, text: "必殺!! ボコスカ砲!!", size: 74 * u, rot: -0.08, color: "#ff4b4b" });
+      sp.on = false;
+    }
 
     // 音・振動
     this.sfx.hit(power, combo, heavy);
@@ -390,6 +569,17 @@ export class Game {
     const { ctx, W, H, u } = this;
     ctx.setTransform(Math.min(2, window.devicePixelRatio || 1), 0, 0, Math.min(2, window.devicePixelRatio || 1), 0, 0);
     ctx.drawImage(this.bg, 0, 0, W, H);
+    if (this.mode === "hundred") {
+      const st = this.kills >= 75 ? 3 : this.kills >= 50 ? 2 : this.kills >= 25 ? 1 : 0;
+      if (st > 0) {
+        ctx.fillStyle = STAGE_TINT[st];
+        ctx.fillRect(0, 0, W, H);
+        if (st === 3) {
+          ctx.fillStyle = `rgba(255,40,40,${0.06 + 0.06 * Math.sin(this.time * 5)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+    }
 
     ctx.save();
     // 画面シェイク + 衝撃ズーム
@@ -674,8 +864,8 @@ export class Game {
   private drawRings() {
     const { ctx } = this;
     for (const r of this.rings) {
-      const q = r.t / r.life;
-      ctx.globalAlpha = 1 - q;
+      const q = Math.max(0, r.t / r.life);
+      ctx.globalAlpha = r.t < 0 ? 0 : 1 - q;
       ctx.strokeStyle = r.color;
       ctx.lineWidth = Math.max(1, r.lw * (1 - q));
       ctx.beginPath();

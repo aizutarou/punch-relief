@@ -48,15 +48,55 @@
       <canvas id="stage"></canvas>
 
       <div id="hud">
+        <div id="run" hidden>
+          <span class="kc"><b id="runKills">0</b><small>/100</small></span>
+          <div class="prog"><i id="runBar"></i></div>
+          <em id="runTime">0:00.0</em>
+        </div>
         <div id="combo"><span id="comboNum">0</span><small>COMBO</small></div>
       </div>
 
-      <div id="bar">
-        <button id="btnFace" type="button">😀 顔を変える</button>
-        <button id="btnMute" type="button" aria-label="サウンド切替">🔊</button>
+      <div id="bottom">
+        <div id="hint">タップ / クリック / Space でパンチ！</div>
+        <button id="btnSp" type="button" aria-label="必殺技"><span id="spFill"></span><b id="spLabel">必殺技ゲージ</b></button>
       </div>
 
-      <div id="hint">タップ / クリック / Space でパンチ！</div>
+      <div id="about" hidden role="dialog" aria-modal="true" aria-label="このアプリについて">
+        <div class="box">
+          <button id="btnAboutClose" type="button" class="xbtn" aria-label="閉じる"></button>
+          <h2>このアプリについて</h2>
+          <h3>🔒 写真の扱い</h3>
+          <p>選んだ写真は、この端末の中だけで処理します。サーバーへの送信や、外部への保存はしません。加工後の小さな画像だけをこのブラウザに保存します（元の写真は残しません）。</p>
+          <h3>📊 アクセス解析</h3>
+          <p>サイトの利用状況を知るため、Google Analytics（Google LLC）を使っています。閲覧したページや端末の種類などの情報が Google に送信されます。写真やゲームの内容は送信しません。</p>
+          <h3>🧩 使っているもの</h3>
+          <p>顔の位置の検出に MediaPipe（Google / Apache License 2.0）を使っています。モデルとプログラムはこのサイトに含まれていて、外部からは読み込みません。</p>
+          <p><a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">ライセンス表記</a></p>
+        </div>
+      </div>
+
+      <div id="result" hidden>
+        <div class="box">
+          <button id="btnResClose" type="button" class="xbtn" aria-label="閉じる"></button>
+          <h2>100人斬り達成！</h2>
+          <p class="big" id="resTime">0:00.0</p>
+          <p id="resBest"></p>
+          <p id="shareMsg" class="share-msg" role="status"></p>
+          <div class="row">
+            <button id="btnShare" type="button" class="btn primary">📤 シェア</button>
+            <a id="btnX" class="btn" target="_blank" rel="noopener">𝕏 でポスト</a>
+          </div>
+        </div>
+      </div>
+
+      <div id="bar">
+        <button id="btnFace" type="button" class="ico" aria-label="顔を変える">😀<span class="long">顔を変える</span><span class="short">顔変更</span></button>
+        <div id="modeSeg" role="group" aria-label="モード">
+          <button id="modeFree" type="button" class="on">フリー</button>
+          <button id="modeHundred" type="button">100人斬り</button>
+        </div>
+        <button id="btnInfo" type="button" class="ico" aria-label="このアプリについて">ⓘ</button>
+      </div>
 
       <div id="backdrop" hidden></div>
 
@@ -90,10 +130,6 @@
           <li>🔒 写真はこの端末の中だけで処理します（送信しません）</li>
           <li>⚠️ 自分の写真か、本人の同意を得た写真だけ使ってください</li>
         </ul>
-        <p class="note small">
-          アクセス解析に Google Analytics、顔検出に MediaPipe を使用 ·
-          <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener" style="color:#ffe14d">ライセンス</a>
-        </p>
       </section>
     </div>
     <div id="busy" hidden role="status" aria-live="polite">
