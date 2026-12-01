@@ -31,6 +31,13 @@ export interface Stats { hits: number; combo: number }
 
 const WORDS = ["ドガッ!", "バキッ!", "ボコッ!", "ガツン!", "ドスッ!", "ベシッ!"];
 const HEAVY_WORDS = ["ふっとべ〜!!", "ドッカーン!!", "SMASH!!"];
+const MILESTONES: Record<number, [string, string]> = {
+  25: ["まず25人!", "#7fd8ff"],
+  50: ["折り返し!! 50人!", "#ffe14d"],
+  75: ["あと25人!!", "#ff9a3c"],
+  90: ["ラスト10人!!", "#ff4b4b"],
+};
+const STAGE_TINT = ["", "rgba(60,140,255,0.13)", "rgba(255,200,40,0.14)", "rgba(255,50,50,0.2)"];
 const RUSH_WORDS = ["ボコボコボコ!!", "ドガドガドガ!!", "ぶっ飛べ!!"];
 
 export class Game {
@@ -352,6 +359,26 @@ export class Game {
     this.pops = this.pops.filter((p) => p.t < p.life);
   }
 
+  /** 節目の演出: 紙吹雪・フラッシュ・大きな文字 */
+  private celebrate(text: string, color: string, confetti: number) {
+    const { u } = this;
+    this.flash = Math.max(this.flash, 0.7);
+    this.flashColor = color;
+    for (let i = 0; i < 3; i++) {
+      this.rings.push({ x: this.cx, y: this.H * 0.4, r0: 10 * u, r1: (380 + i * 200) * u, t: -i * 0.1, life: 0.7, lw: 16 * u, color: i % 2 ? color : "#fff" });
+    }
+    const cols = ["#ffe14d", "#ff6b9a", "#7fd8ff", "#9cff8a", "#ff9a3c", "#fff"];
+    for (let i = 0; i < confetti; i++) {
+      this.parts.push({
+        x: rnd(0, this.W), y: rnd(-80, -10) * u, vx: rnd(-120, 120) * u, vy: rnd(100, 500) * u,
+        t: 0, life: rnd(1.3, 2.2), size: rnd(8, 16) * u, rot: rnd(0, TAU), vr: rnd(-10, 10),
+        color: cols[i % cols.length], star: i % 3 === 0,
+      });
+    }
+    this.pops.push({ x: this.cx, y: this.H * 0.42, t: 0, life: 1.6, text, size: 66 * u, rot: -0.06, color });
+    if (navigator.vibrate) navigator.vibrate([20, 30, 20, 30, 40]);
+  }
+
   /** 次の敵をその場に素早く呼び出す（ポンと拡大して登場） */
   private summonEnemy(inRush: boolean) {
     const T = this.T;
@@ -434,8 +461,13 @@ export class Game {
     if (heavy && this.mode === "hundred") {
       this.kills++;
       this.enemyHits = 0;
-      if (this.kills >= Game.GOAL) { this.done = true; this.running = false; this.emitRun(); }
-      else this.emitRun();
+      if (this.kills >= Game.GOAL) { this.done = true; this.running = false; this.emitRun(); this.celebrate("100人斬り達成!!", "#ffe14d", 140); }
+      else {
+        this.emitRun();
+        const m = MILESTONES[this.kills];
+        if (m) this.celebrate(m[0], m[1], 70);
+        else if (this.kills % 10 === 0) this.pops.push({ x: this.cx, y: this.H * 0.26, t: 0, life: 0.9, text: `${this.kills}人!`, size: 56 * u, rot: -0.06, color: "#ffffff" });
+      }
     }
     const power = heavy ? 1 : 0.7 + 0.3 * Math.min(combo, 8) / 8;
 
@@ -529,6 +561,17 @@ export class Game {
     const { ctx, W, H, u } = this;
     ctx.setTransform(Math.min(2, window.devicePixelRatio || 1), 0, 0, Math.min(2, window.devicePixelRatio || 1), 0, 0);
     ctx.drawImage(this.bg, 0, 0, W, H);
+    if (this.mode === "hundred") {
+      const st = this.kills >= 75 ? 3 : this.kills >= 50 ? 2 : this.kills >= 25 ? 1 : 0;
+      if (st > 0) {
+        ctx.fillStyle = STAGE_TINT[st];
+        ctx.fillRect(0, 0, W, H);
+        if (st === 3) {
+          ctx.fillStyle = `rgba(255,40,40,${0.06 + 0.06 * Math.sin(this.time * 5)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+    }
 
     ctx.save();
     // 画面シェイク + 衝撃ズーム

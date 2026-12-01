@@ -75,12 +75,34 @@ game.onRun = ({ kills, time }) => {
   runBar.style.width = `${kills}%`;
   runTime.textContent = fmt(time);
 };
+let lastTime = 0;
+$("btnShare").addEventListener("click", async () => {
+  const msg = $("shareMsg");
+  const url = location.origin + "/";
+  const text = `「ボコスカ！ストレス解消パンチ」で100人斬りを ${fmt(lastTime)} で達成！`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "ボコスカ！", text, url });
+      return;
+    }
+  } catch (e) {
+    if ((e as DOMException).name === "AbortError") return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    msg.textContent = "コピーしました。好きなところに貼り付けてシェアできます";
+  } catch {
+    msg.textContent = text + " " + url;
+  }
+});
 game.onSwap = () => face.shuffleEnemy();
 game.onDone = (time) => {
   let best = Infinity;
   try { best = Number(localStorage.getItem(BEST_KEY)) || Infinity; } catch { /* noop */ }
   const record = time < best;
   if (record) { try { localStorage.setItem(BEST_KEY, String(time)); } catch { /* noop */ } best = time; }
+  lastTime = time;
+  $("shareMsg").textContent = "";
   $("resTime").textContent = fmt(time);
   $("resBest").textContent = record ? "🎉 ベスト更新！" : `ベスト ${fmt(best)}`;
   result.hidden = false;
