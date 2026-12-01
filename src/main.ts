@@ -176,6 +176,13 @@ btnMute.addEventListener("click", () => {
   btnMute.textContent = sfx.muted ? "🔇" : "🔊";
 });
 
+// ---- このアプリについて
+const about = $("about");
+$("btnInfo").addEventListener("click", () => { about.hidden = false; });
+$("btnAboutClose").addEventListener("click", () => { about.hidden = true; });
+about.addEventListener("pointerdown", (e) => { if (e.target === about) about.hidden = true; });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") about.hidden = true; });
+
 // ---- 顔パネル
 const panel = $("panel");
 const presetsEl = $("presets");

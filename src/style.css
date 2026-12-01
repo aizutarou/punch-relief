@@ -519,7 +519,8 @@ body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
 }
 
 #result .box { position: relative; min-width: 240px; }
-#btnResClose {
+#btnResClose,
+.xbtn {
   position: absolute;
   top: 8px;
   right: 8px;
@@ -537,7 +538,9 @@ body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
   cursor: pointer;
 }
 #btnResClose::before,
-#btnResClose::after {
+#btnResClose::after,
+.xbtn::before,
+.xbtn::after {
   content: "";
   position: absolute;
   width: 16px;
@@ -546,4 +549,34 @@ body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
   border-radius: 2px;
   transform: rotate(45deg);
 }
-#btnResClose::after { transform: rotate(-45deg); }
+#btnResClose::after,
+.xbtn::after { transform: rotate(-45deg); }
+
+#barR { justify-self: end; display: flex; gap: 8px; }
+#btnMute { width: 42px; }
+#btnInfo { width: 42px; padding: 0; font-size: 20px; }
+
+#about {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000a;
+  z-index: 45;
+}
+#about[hidden] { display: none; }
+#about .box {
+  position: relative;
+  width: min(420px, 92vw);
+  max-height: 86dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  background: #2b1b4a;
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  padding: 22px 22px 18px;
+}
+#about h2 { margin: 0 40px 10px 0; font-size: 20px; }
+#about h3 { margin: 14px 0 4px; font-size: 15px; color: var(--accent); }
+#about p { margin: 0; font-size: 13px; line-height: 1.7; opacity: 0.92; }
+#about a { color: var(--accent); }
