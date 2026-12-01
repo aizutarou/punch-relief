@@ -586,12 +586,22 @@ body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
 #bottom { gap: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); }
 
 /* 上部バー: 左=顔・情報 / 中央=モード / 右=音（音は離して誤タップを防ぐ） */
-#bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-#barL { display: flex; gap: 8px; }
+#bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+#barL { display: flex; gap: 8px; justify-self: start; }
 #btnInfo { width: 44px; padding: 0; font-size: 20px; }
-#btnMute { margin-left: 4px; }
+#btnMute { justify-self: end; }
 @media (max-width: 420px) {
   #btnFace span { display: none; }
   #btnFace { width: 44px; padding: 0; }
   #modeSeg button { padding: 0 12px; }
+}
+
+/* 幅の狭い画面でもモード切替を画面中央に保つ */
+@media (max-width: 380px) {
+  #bar { gap: 6px; }
+  #barL { gap: 4px; }
+  #bar .ico { height: 40px; min-width: 40px; }
+  #btnFace { width: 40px; }
+  #btnInfo, #btnMute { width: 40px; }
+  #modeSeg button { padding: 0 9px; }
 }
