@@ -49,7 +49,7 @@
 
       <div id="hud">
         <div id="run" hidden>
-          <span class="cnt"><b id="runKills">0</b><small>/100</small></span>
+          <span class="kc"><b id="runKills">0</b><small>/100</small></span>
           <div class="prog"><i id="runBar"></i></div>
           <em id="runTime">0:00.0</em>
         </div>
@@ -90,15 +90,12 @@
       </div>
 
       <div id="bar">
-        <div id="barL">
-          <button id="btnFace" type="button" class="ico" aria-label="顔を変える">😀<span>顔</span></button>
-          <button id="btnInfo" type="button" class="ico" aria-label="このアプリについて">ⓘ</button>
-        </div>
+        <button id="btnFace" type="button" class="ico" aria-label="顔を変える">😀<span class="long">顔を変える</span><span class="short">顔変更</span></button>
         <div id="modeSeg" role="group" aria-label="モード">
           <button id="modeFree" type="button" class="on">フリー</button>
           <button id="modeHundred" type="button">100人斬り</button>
         </div>
-        <button id="btnMute" type="button" class="ico" aria-label="サウンド切替">🔊</button>
+        <button id="btnInfo" type="button" class="ico" aria-label="このアプリについて">ⓘ</button>
       </div>
 
       <div id="backdrop" hidden></div>

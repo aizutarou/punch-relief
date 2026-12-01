@@ -25,6 +25,10 @@ const sfx = new Sfx();
 const face = new FaceManager();
 const canvas = $<HTMLCanvasElement>("stage");
 const game = new Game(canvas, sfx, face);
+/** パネルや説明を開いている間はゲームを止める */
+function syncPause() {
+  game.paused = !$("panel").hidden || !$("about").hidden;
+}
 
 // ---- 入力（pointer events: マウス/タッチ/ペンを統一。マルチタッチ連打も1タップ=1パンチ）
 canvas.addEventListener(
@@ -50,6 +54,7 @@ const btnSp = $("btnSp");
 const spFill = $("spFill");
 const spLabel = $("spLabel");
 game.onSp = (g) => {
+  btnSp.classList.toggle("near", g >= 0.8 && g < 1);
   spFill.style.width = `${Math.round(g * 100)}%`;
   btnSp.classList.toggle("ready", g >= 1);
   spLabel.textContent = g >= 1 ? "🔥 必殺技！（S）" : `必殺技ゲージ ${Math.floor(g * 100)}%`;
@@ -168,20 +173,13 @@ game.onStats = ({ hits, combo }) => {
   lastCombo = combo;
 };
 
-// ---- ミュート
-const btnMute = $("btnMute");
-btnMute.addEventListener("click", () => {
-  sfx.unlock();
-  sfx.setMuted(!sfx.muted);
-  btnMute.textContent = sfx.muted ? "🔇" : "🔊";
-});
-
 // ---- このアプリについて
 const about = $("about");
-$("btnInfo").addEventListener("click", () => { about.hidden = false; });
-$("btnAboutClose").addEventListener("click", () => { about.hidden = true; });
-about.addEventListener("pointerdown", (e) => { if (e.target === about) about.hidden = true; });
-window.addEventListener("keydown", (e) => { if (e.key === "Escape") about.hidden = true; });
+const setAbout = (open: boolean) => { about.hidden = !open; syncPause(); };
+$("btnInfo").addEventListener("click", () => setAbout(true));
+$("btnAboutClose").addEventListener("click", () => setAbout(false));
+about.addEventListener("pointerdown", (e) => { if (e.target === about) setAbout(false); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") setAbout(false); });
 
 // ---- 顔パネル
 const panel = $("panel");
@@ -264,6 +262,7 @@ const backdrop = $("backdrop");
 const setPanel = (open: boolean) => {
   panel.hidden = !open;
   backdrop.hidden = !open;
+  syncPause();
   if (open) {
     renderPresets();
     panel.scrollTop = 0;

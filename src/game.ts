@@ -72,6 +72,8 @@ export class Game {
   mode: "free" | "hundred" = "free";
   kills = 0;
   runT = 0;
+  /** 顔パネルなどを開いている間は止める（タイムも進めない） */
+  paused = false;
   private running = false;
   private done = false;
   private enemyHits = 0;
@@ -178,6 +180,7 @@ export class Game {
   /** タップ位置へパンチ。連打OK（複数のパンチが同時進行する） */
   punch(x: number, y: number, force = false, fin = false, last = false) {
     this.sfx.unlock();
+    if (this.paused) return;
     const { u } = this;
     const willHit = force || this.hitTest(x, y);
     const p: Punch = {
@@ -230,6 +233,10 @@ export class Game {
     this.flash = Math.max(0, this.flash - realDt * 4.5);
     this.pulse = Math.max(0, this.pulse - realDt * 6);
 
+    if (this.paused) {
+      this.render();
+      return;
+    }
     if (this.running && !this.done) {
       this.runT += realDt;
       this.runEmitT -= realDt;
@@ -418,7 +425,7 @@ export class Game {
 
   /** 必殺技。ゲージが満タンの時だけ発動 */
   fireSpecial(): boolean {
-    if (this.sp < 1 || this.spec.on || this.done) return false;
+    if (this.paused || this.sp < 1 || this.spec.on || this.done) return false;
     this.sfx.unlock();
     this.sp = 0;
     this.spec = { on: true, n: 0, tmr: 0, total: this.mode === "hundred" ? Game.RUSH_HUNDRED : Game.RUSH_FREE };

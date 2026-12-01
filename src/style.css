@@ -409,7 +409,6 @@ body {
 }
 #bar .ico span { font-size: 13px; }
 #btnFace { justify-self: start; }
-#btnMute { justify-self: end; padding: 0; width: 42px; }
 #bar .ico:active { transform: scale(0.94); }
 #modeSeg {
   display: flex;
@@ -497,9 +496,9 @@ body {
   text-shadow: none;
 }
 #run[hidden] { display: none; }
-#run .cnt { font-weight: 900; white-space: nowrap; }
-#run .cnt b { font-size: 22px; color: var(--accent); }
-#run .cnt small { font-size: 12px; opacity: 0.8; margin-left: 2px; }
+#run .kc { font-weight: 900; white-space: nowrap; }
+#run .kc b { font-size: 22px; color: var(--accent); }
+#run .kc small { font-size: 12px; opacity: 0.8; margin-left: 2px; }
 #run .prog { flex: 1; height: 10px; background: #ffffff26; border-radius: 99px; overflow: hidden; }
 #run .prog i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ff7a3c, #ffd24d); border-radius: 99px; transition: width 0.15s; }
 #run em { font-style: normal; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
@@ -579,7 +578,6 @@ body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
 
 /* ---- 仕上げ: タップしやすさと見た目の統一 */
 #bar .ico { height: 44px; min-width: 44px; }
-#btnMute { width: 44px; }
 #modeSeg button { height: 36px; padding: 0 16px; }
 #btnSp { height: 56px; font-size: 18px; }
 #btnSp:not(.ready) { opacity: 0.9; }
@@ -587,21 +585,39 @@ body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
 
 /* 上部バー: 左=顔・情報 / 中央=モード / 右=音（音は離して誤タップを防ぐ） */
 #bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-#barL { display: flex; gap: 8px; justify-self: start; }
-#btnInfo { width: 44px; padding: 0; font-size: 20px; }
-#btnMute { justify-self: end; }
+#btnFace { justify-self: start; }
+#btnFace .short { display: none; }
+#btnFace { white-space: nowrap; }
 @media (max-width: 420px) {
-  #btnFace span { display: none; }
-  #btnFace { width: 44px; padding: 0; }
+  #btnFace .long { display: none; }
+  #btnFace .short { display: inline; font-size: 12px; }
+  #btnFace { padding: 0 8px; gap: 3px; font-size: 17px; }
   #modeSeg button { padding: 0 12px; }
 }
+/* 極端に狭い画面では絵文字だけ（折り返さないため） */
+@media (max-width: 340px) {
+  #btnFace .short { display: none; }
+  #btnFace { width: 44px; padding: 0; }
+}
 
-/* 幅の狭い画面でもモード切替を画面中央に保つ */
+/* ⓘ: 上部バーの右 */
+#btnInfo { justify-self: end; width: 44px; padding: 0; font-size: 20px; }
+#run { width: min(380px, 92vw); }
+
+/* ---- 見直し */
+/* 操作説明: 少し大きく、読みやすく */
+#hint { font-size: 14px; padding: 6px 16px; background: rgba(20, 10, 46, 0.78); }
+/* 必殺技ゲージ: 満タン間近で光る */
+#btnSp.near { border-color: #ffb14d; box-shadow: 0 0 14px #ff9a3c99; }
+#btnSp #spFill { box-shadow: 2px 0 8px #fff8 inset; }
+/* 顔パネル: 文字を少し大きく、区切りを入れて読みやすく */
+#totalHits { font-size: 15px; }
+#panel h3 { margin: 22px 0 10px; padding-top: 14px; border-top: 1px solid #ffffff22; font-size: 15px; opacity: 1; }
+.chip { font-size: 14px; padding: 9px 16px; }
+.note { font-size: 13px; }
+.note-list { font-size: 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #ffffff22; }
+
 @media (max-width: 380px) {
-  #bar { gap: 6px; }
-  #barL { gap: 4px; }
-  #bar .ico { height: 40px; min-width: 40px; }
-  #btnFace { width: 40px; }
-  #btnInfo, #btnMute { width: 40px; }
-  #modeSeg button { padding: 0 9px; }
+  #btnFace { padding: 0 6px; }
+  #modeSeg button { padding: 0 9px; font-size: 12.5px; }
 }

@@ -3,7 +3,6 @@ export class Sfx {
   private ctx?: AudioContext;
   private master?: GainNode;
   private noise?: AudioBuffer;
-  muted = false;
 
   /** ユーザー操作内で呼ぶ（iOS Safari の自動再生制限対策） */
   unlock() {
@@ -14,7 +13,7 @@ export class Sfx {
       this.ctx = new AC({ latencyHint: "interactive" });
       const comp = this.ctx.createDynamicsCompressor();
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.8;
+      this.master.gain.value = 0.8;
       this.master.connect(comp);
       comp.connect(this.ctx.destination);
       const len = this.ctx.sampleRate;
@@ -23,11 +22,6 @@ export class Sfx {
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state !== "running") void this.ctx.resume();
-  }
-
-  setMuted(m: boolean) {
-    this.muted = m;
-    if (this.master) this.master.gain.value = m ? 0 : 0.8;
   }
 
   private env(g: GainNode, t: number, peak: number, dur: number) {
