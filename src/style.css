@@ -517,3 +517,33 @@ body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
   -webkit-user-select: text;
   user-select: text;
 }
+
+#result .box { position: relative; min-width: 240px; }
+#btnResClose {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font: inherit;
+  font-size: 0;
+  color: #fff;
+  background: #ffffff22;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#btnResClose::before,
+#btnResClose::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 2.5px;
+  background: #fff;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+#btnResClose::after { transform: rotate(-45deg); }

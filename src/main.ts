@@ -149,8 +149,7 @@ function applyMode(m: "free" | "hundred") {
 }
 modeFree.addEventListener("click", () => { sfx.unlock(); if (game.mode !== "free") applyMode("free"); });
 modeHundred.addEventListener("click", () => { sfx.unlock(); if (game.mode !== "hundred") applyMode("hundred"); });
-$("btnAgain").addEventListener("click", () => { result.hidden = true; game.resetRun(); face.shuffleEnemy(); });
-$("btnBack").addEventListener("click", () => applyMode("free"));
+$("btnResClose").addEventListener("click", () => { result.hidden = true; game.resetRun(); face.shuffleEnemy(); });
 
 // ---- HUD
 const totalNum = $("totalNum");
