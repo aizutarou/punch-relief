@@ -107,9 +107,10 @@ export class Game {
     window.addEventListener("orientationchange", () => setTimeout(() => this.resize(), 100));
     let last = performance.now();
     const loop = (now: number) => {
-      const dt = Math.min(0.033, (now - last) / 1000);
+      const raw = (now - last) / 1000;
       last = now;
-      this.frame(dt);
+      // 物理は最大33msで刻む。タイム計測は実時間（ただしタブ復帰時の飛びを防ぐため上限0.25秒）
+      this.frame(Math.min(0.033, raw), Math.min(0.25, raw));
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -227,7 +228,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------ update
-  private frame(realDt: number) {
+  private frame(realDt: number, wallDt: number) {
     this.time += realDt;
     this.shake *= Math.exp(-realDt * 13);
     this.flash = Math.max(0, this.flash - realDt * 4.5);
@@ -238,8 +239,8 @@ export class Game {
       return;
     }
     if (this.running && !this.done) {
-      this.runT += realDt;
-      this.runEmitT -= realDt;
+      this.runT += wallDt;
+      this.runEmitT -= wallDt;
       if (this.runEmitT <= 0) { this.runEmitT = 0.05; this.emitRun(); }
     }
 

@@ -562,7 +562,11 @@ export class FaceManager {
     this.onChange?.();
   }
 
+  /** 保存済みデータの読み込みが終わるまでは保存しない（空のデータで上書きして写真が消えるのを防ぐ） */
+  private restored = false;
+
   private save() {
+    if (!this.restored) return;
     try {
       localStorage.setItem(KEY_FACE, JSON.stringify(this.tempSnap ?? { kind: this.kind, params: this.params, photoIndex: this.photoIndex }));
       localStorage.setItem(KEY_PHOTOS, JSON.stringify(this.photos.map((p) => ({ id: p.id, url: encode(p.canvas), layout: p.layout }))));
@@ -598,6 +602,7 @@ export class FaceManager {
     this.photoIndex = Math.min(saved.photoIndex ?? 0, Math.max(0, this.photos.length - 1));
     this.kind = saved.kind === "photo" && this.photos.length ? "photo" : "preset";
     this.lastKey = "";
+    this.restored = true;
     this.onChange?.();
   }
 
