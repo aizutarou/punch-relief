@@ -504,3 +504,16 @@ body {
 #run .prog i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ff7a3c, #ffd24d); border-radius: 99px; transition: width 0.15s; }
 #run em { font-style: normal; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
 body.hundred #hud { top: calc(env(safe-area-inset-top) + 60px); gap: 6px; }
+
+#result a.btn { text-decoration: none; display: inline-block; }
+#result .share-msg {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ffe14d;
+  max-width: 300px;
+  word-break: break-all;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}

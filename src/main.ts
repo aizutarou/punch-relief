@@ -76,24 +76,51 @@ game.onRun = ({ kills, time }) => {
   runTime.textContent = fmt(time);
 };
 let lastTime = 0;
-$("btnShare").addEventListener("click", async () => {
-  const msg = $("shareMsg");
-  const url = location.origin + "/";
-  const text = `「ボコスカ！ストレス解消パンチ」で100人斬りを ${fmt(lastTime)} で達成！`;
+const shareText = () => `「ボコスカ！ストレス解消パンチ」で100人斬りを ${fmt(lastTime)} で達成！`;
+const shareUrl = () => location.origin + "/";
+const shareMsg = $("shareMsg");
+
+async function copyText(t: string): Promise<boolean> {
   try {
-    if (navigator.share) {
-      await navigator.share({ title: "ボコスカ！", text, url });
-      return;
-    }
-  } catch (e) {
-    if ((e as DOMException).name === "AbortError") return;
-  }
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch { /* 古い端末向けの代替へ */ }
   try {
-    await navigator.clipboard.writeText(`${text}\n${url}`);
-    msg.textContent = "コピーしました。好きなところに貼り付けてシェアできます";
+    const ta = document.createElement("textarea");
+    ta.value = t;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-999px;top:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
   } catch {
-    msg.textContent = text + " " + url;
+    return false;
   }
+}
+
+$("btnShare").addEventListener("click", async () => {
+  const text = shareText();
+  const url = shareUrl();
+  shareMsg.textContent = "";
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ text, url });
+      return;
+    } catch (e) {
+      if ((e as DOMException).name === "AbortError") return; // 自分で閉じた
+    }
+  }
+  const full = `${text}\n${url}`;
+  shareMsg.textContent = (await copyText(full))
+    ? "✅ コピーしました。貼り付けてシェアできます"
+    : `共有メニューを開けませんでした。下の文章をコピーしてください：\n${full}`;
+});
+$("btnX").addEventListener("click", () => {
+  ($("btnX") as HTMLAnchorElement).href =
+    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`;
 });
 game.onSwap = () => face.shuffleEnemy();
 game.onDone = (time) => {
@@ -102,6 +129,8 @@ game.onDone = (time) => {
   const record = time < best;
   if (record) { try { localStorage.setItem(BEST_KEY, String(time)); } catch { /* noop */ } best = time; }
   lastTime = time;
+  ($("btnX") as HTMLAnchorElement).href =
+    `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText())}&url=${encodeURIComponent(shareUrl())}`;
   $("shareMsg").textContent = "";
   $("resTime").textContent = fmt(time);
   $("resBest").textContent = record ? "🎉 ベスト更新！" : `ベスト ${fmt(best)}`;
